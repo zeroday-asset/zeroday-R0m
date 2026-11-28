@@ -1,0 +1,116 @@
+--- a/kernel/feature/selinux_hide.c
++++ b/kernel/feature/selinux_hide.c
+@@ -48,6 +48,8 @@
+ static struct ksu_hide_buf __rcu *ksu_hide_type_list = NULL;
+ static struct ksu_hide_buf __rcu *ksu_hide_rule_list = NULL;
+ static DEFINE_MUTEX(ksu_hide_list_mutex);
++/* Boot kthread, second-stage init and post-fs-data can install concurrently. */
++static DEFINE_MUTEX(ksu_hide_hook_mutex);
+ 
+ static void ksu_rcu_replace(struct ksu_hide_buf __rcu **slot, struct ksu_hide_buf *new_buf)
+ {
+@@ -378,18 +380,30 @@
+     struct file_operations *fops;
+     int ret;
+ 
++    mutex_lock(&ksu_hide_hook_mutex);
+     if (orig_proc_pid_attr_write)
+-        return;
++        goto out;
+ 
+     fops = ksu_resolve_fops("/proc/self/attr/current");
+     if (!fops || !fops->write)
+-        return;
++        goto out;
++    if (fops->write == ksu_proc_pid_attr_write) {
++        pr_err("selinux_hide: refusing self-referential write hook\n");
++        goto out;
++    }
+ 
+     g_proc_attr_fops = fops;
+-    orig_proc_pid_attr_write = fops->write;
++    WRITE_ONCE(orig_proc_pid_attr_write, fops->write);
++    /* Publish the original before making the replacement callable. */
++    smp_wmb();
+     ret = ksu_patch_fops_slot((void **)&fops->write, ksu_proc_pid_attr_write);
+-    if (ret)
++    if (ret) {
+         pr_warn("selinux_hide: proc_attr hook failed: %d\n", ret);
++        WRITE_ONCE(orig_proc_pid_attr_write, NULL);
++        g_proc_attr_fops = NULL;
++    }
++out:
++    mutex_unlock(&ksu_hide_hook_mutex);
+ }
+ 
+ static void ksu_hook_transaction_write(void)
+@@ -397,18 +411,30 @@
+     struct file_operations *fops;
+     int ret;
+ 
++    mutex_lock(&ksu_hide_hook_mutex);
+     if (orig_sel_write)
+-        return;
++        goto out;
+ 
+     fops = ksu_resolve_fops("/sys/fs/selinux/context");
+     if (!fops || !fops->write)
+-        return;
++        goto out;
++    if (fops->write == ksu_sel_write) {
++        pr_err("selinux_hide: refusing self-referential write hook\n");
++        goto out;
++    }
+ 
+     g_sel_context_fops = fops;
+-    orig_sel_write = fops->write;
++    WRITE_ONCE(orig_sel_write, fops->write);
++    /* Publish the original before making the replacement callable. */
++    smp_wmb();
+     ret = ksu_patch_fops_slot((void **)&fops->write, ksu_sel_write);
+-    if (ret)
++    if (ret) {
+         pr_warn("selinux_hide: patch write failed: %d\n", ret);
++        WRITE_ONCE(orig_sel_write, NULL);
++        g_sel_context_fops = NULL;
++    }
++out:
++    mutex_unlock(&ksu_hide_hook_mutex);
+ }
+ 
+ static struct page *ksu_fake_status_page __read_mostly = NULL;
+@@ -475,18 +501,30 @@
+     struct file_operations *fops;
+     int ret;
+ 
++    mutex_lock(&ksu_hide_hook_mutex);
+     if (orig_status_open)
+-        return;
++        goto out;
+ 
+     fops = ksu_resolve_fops("/sys/fs/selinux/status");
+     if (!fops || !fops->open)
+-        return;
++        goto out;
++    if (fops->open == ksu_status_open) {
++        pr_err("selinux_hide: refusing self-referential open hook\n");
++        goto out;
++    }
+ 
+     g_status_fops = fops;
+-    orig_status_open = fops->open;
++    WRITE_ONCE(orig_status_open, fops->open);
++    /* Publish the original before making the replacement callable. */
++    smp_wmb();
+     ret = ksu_patch_fops_slot((void **)&fops->open, ksu_status_open);
+-    if (ret)
++    if (ret) {
+         pr_warn("selinux_hide: patch status open failed: %d\n", ret);
++        WRITE_ONCE(orig_status_open, NULL);
++        g_status_fops = NULL;
++    }
++out:
++    mutex_unlock(&ksu_hide_hook_mutex);
+ }
+ 
+ static int selinux_hide_get(u64 *v)
