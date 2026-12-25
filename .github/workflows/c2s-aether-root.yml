@@ -30,7 +30,7 @@ jobs:
           df -h .
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            attr bc bison build-essential ccache clang cmake cpio ffmpeg flex \
+            aapt apksigner attr bc bison build-essential ccache clang cmake cpio ffmpeg flex \
             gcc-aarch64-linux-gnu g++-aarch64-linux-gnu git jq \
             libbrotli-dev libbz2-dev libelf-dev libgtest-dev libncurses-dev \
             libpcre2-dev libprotobuf-dev libssl-dev libunwind-dev libzstd-dev lld \
@@ -41,6 +41,10 @@ jobs:
           echo 'JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64' >> "$GITHUB_ENV"
           echo '/usr/lib/jvm/java-17-openjdk-amd64/bin' >> "$GITHUB_PATH"
           echo "C2S_ROOT_KERNEL_DIR=$RUNNER_TEMP/c2s-kernel" >> "$GITHUB_ENV"
+          echo "C2S_COMPANIONS_DIR=$RUNNER_TEMP/c2s-companions" >> "$GITHUB_ENV"
+
+      - name: Verify the latest stable KernelSU Next manager
+        run: python3 target/c2s/baseline/ksu_manager.py "$C2S_COMPANIONS_DIR"
 
       - name: Restore the source-built c2s kernel
         id: kernel-cache
@@ -107,6 +111,7 @@ jobs:
           test "$(stat -c %s "$tmp/boot.img")" -eq 61865984
           avbtool verify_image --image "$tmp/boot.img"
           mkdir -p dist
+          cp -a "$C2S_COMPANIONS_DIR"/. dist/
           mv "${roms[0]}" dist/
           cp "$C2S_ROOT_KERNEL_DIR"/{kernel.config,kernel-sources.txt} dist/
           printf 'ROM source %s\nActions run %s/%s/actions/runs/%s\n' \
@@ -122,7 +127,7 @@ jobs:
               -o susfs-upstream.zip
             echo 'abcd6bf456ea8189298d9e496faa440201d90e4f0bd93b83c0527589001c9376  susfs-upstream.zip' | sha256sum -c -
             mv susfs-upstream.zip ksu_module_susfs_R28.zip
-            sha256sum -- *.zip kernel.config kernel-sources.txt > SHA256SUMS
+            sha256sum -- *.zip kernel.config kernel-sources.txt manager-source.json 03-Root/*.apk > SHA256SUMS
           )
 
       - name: Upload ROM and KPM add-on

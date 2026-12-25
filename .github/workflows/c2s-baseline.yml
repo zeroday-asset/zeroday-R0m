@@ -42,7 +42,7 @@ jobs:
           df -h .
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            attr bc bison build-essential ccache clang cmake cpio ffmpeg flex \
+            aapt apksigner attr bc bison build-essential ccache clang cmake cpio ffmpeg flex \
             gcc-aarch64-linux-gnu g++-aarch64-linux-gnu git jq \
             libbrotli-dev libbz2-dev libelf-dev libgtest-dev libncurses-dev \
             libpcre2-dev libprotobuf-dev libssl-dev libunwind-dev libzstd-dev lld \
@@ -55,7 +55,7 @@ jobs:
           echo "C2S_ROOT_KERNEL_DIR=$RUNNER_TEMP/c2s-kernel" >> "$GITHUB_ENV"
           echo "C2S_COMPANIONS_DIR=$RUNNER_TEMP/c2s-companions" >> "$GITHUB_ENV"
 
-      - name: Fetch and inspect the pinned recovery and root companions
+      - name: Verify the latest stable manager and pinned companions
         run: |
           python3 target/c2s/baseline/fetch-companions.py "$C2S_COMPANIONS_DIR"
           python3 target/c2s/baseline/verify-recovery.py \

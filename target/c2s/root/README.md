@@ -23,7 +23,11 @@ memory before compiling. This does not test a running phone.
 
 Choose a profile in the **Build N986B bundle** workflow, or set
 `C2S_KERNEL_PROFILE` when running `build-kernel.sh OUTPUT_DIRECTORY`.
-Use separate output directories. Direct builds through the generic Exynos
+Use separate output directories. Standalone builds need Python 3.11+, curl,
+aapt and apksigner to fetch the latest stable manager. They put the verified
+APK under `03-Root` and record its version in `manager-source.json`. The bundle
+workflows fetch it separately so kernel cache hits cannot pin an older APK.
+Direct builds through the generic Exynos
 ROM workflow also apply the c2s logging fix, but omit the extended profile.
 
 - **baseline** is the default for isolating the logging repair.

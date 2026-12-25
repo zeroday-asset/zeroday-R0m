@@ -20,6 +20,11 @@ export GIT_CEILING_DIRECTORIES="$work_dir"
 trap 'rm -rf -- "$work_dir"' EXIT
 mkdir -p "$work_dir/kernel" "$output_dir"
 
+# CI refreshes companions separately before restoring any kernel cache.
+if [[ -z "${C2S_COMPANIONS_DIR:-}" ]]; then
+    python3 "$source_dir/../baseline/ksu_manager.py" "$output_dir"
+fi
+
 download_tree() {
     local repository="$1" revision="$2" directory="$3"
     curl --fail --silent --show-error --location --retry 3 \

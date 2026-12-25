@@ -5,6 +5,9 @@ on:
     paths:
       - 'target/c2s/baseline/verify-recovery.py'
       - 'target/c2s/baseline/companions.json'
+      - 'target/c2s/baseline/ksu_manager.py'
+      - 'target/c2s/baseline/test_ksu_manager.py'
+      - 'target/c2s/baseline/fetch-companions.py'
       - '.github/workflows/c2s-recovery-check.yml'
 permissions:
   contents: read
@@ -17,7 +20,8 @@ jobs:
         with:
           persist-credentials: false
           sparse-checkout: target/c2s/baseline
-      - run: sudo apt-get update && sudo apt-get install -y lz4
+      - run: python3 target/c2s/baseline/test_ksu_manager.py
+      - run: sudo apt-get update && sudo apt-get install -y aapt apksigner lz4
       - run: |
           python3 target/c2s/baseline/fetch-companions.py companions
           python3 target/c2s/baseline/verify-recovery.py \
