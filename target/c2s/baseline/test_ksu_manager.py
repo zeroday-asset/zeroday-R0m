@@ -1,5 +1,6 @@
 """Offline checks for release selection and manager verification."""
 import hashlib
+import json
 from pathlib import Path
 import tempfile
 import unittest
@@ -41,6 +42,22 @@ class ManagerTest(unittest.TestCase):
         data = release("v3.4.2", 33355)
         data["assets"][1]["digest"] = "sha256:" + manager.MIN_DIGEST
         self.assertEqual(manager.select_manager(data)["sha256"], manager.MIN_DIGEST)
+
+    def test_interface_headers(self):
+        self.assertEqual(manager.release_interface(
+            "static const __u32 KERNEL_SU_UAPI_VERSION = 5;\n"), 5)
+        self.assertEqual(manager.release_interface("#define KERNEL_SU_UAPI_VERSION 7"), 7)
+        for bad in ("", "#define KERNEL_SU_UAPI_VERSION bogus",
+                    "#define KERNEL_SU_UAPI_VERSION 5\n#define KERNEL_SU_UAPI_VERSION 7"):
+            with self.assertRaises(ValueError):
+                manager.release_interface(bad)
+
+    def test_mismatched_manager_rejected_before_apk_download(self):
+        with tempfile.TemporaryDirectory() as tmp, patch("subprocess.check_output",
+                side_effect=[json.dumps(release()), "#define KERNEL_SU_UAPI_VERSION 7"]):
+            with self.assertRaisesRegex(ValueError, "requires UAPI 7"):
+                manager.fetch_manager(Path(tmp), expected_uapi=5)
+            self.assertEqual(list(Path(tmp).iterdir()), [])
 
     def test_apk_checks(self):
         item = manager.select_manager(release())

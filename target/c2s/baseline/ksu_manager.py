@@ -65,8 +65,25 @@ def verify_manager(apk, item):
         raise ValueError("Manager must support Android 16 (API 36)")
 
 
-def fetch_manager(output):
+def release_interface(header):
+    # The release JNI and the driver both use uapi/supercall.h. The Kotlin
+    # manager requires equality even if the driver exceeds its minimum build.
+    matches = re.findall(
+        r"^(?:#define\s+KERNEL_SU_UAPI_VERSION\s+|"
+        r"static const __u32 KERNEL_SU_UAPI_VERSION\s*=\s*)([0-9]+);?\s*$",
+        header, re.M)
+    if len(matches) != 1:
+        raise ValueError("Cannot identify a unique KernelSU Next manager interface")
+    return int(matches[0])
+
+
+def fetch_manager(output, expected_uapi=5):
     item = select_manager(json.loads(subprocess.check_output([*CURL, LATEST])))
+    url = f"https://raw.githubusercontent.com/{REPOSITORY}/{item['version']}/uapi/supercall.h"
+    item["uapi"] = release_interface(subprocess.check_output([*CURL, url], text=True))
+    if item["uapi"] != expected_uapi:
+        raise ValueError(f"Manager {item['version']} requires UAPI {item['uapi']}, "
+                         f"but this driver provides UAPI {expected_uapi}")
     target = output / item["name"]
     target.parent.mkdir(parents=True, exist_ok=True)
     # Never expose an unverified download to the artifact uploader.
@@ -81,5 +98,5 @@ def fetch_manager(output):
 
 if __name__ == "__main__":
     output = Path(sys.argv[1]).resolve()
-    item = fetch_manager(output)
+    item = fetch_manager(output, int(sys.argv[2]) if len(sys.argv) > 2 else 5)
     (output / "manager-source.json").write_text(json.dumps(item, indent=2) + "\n")

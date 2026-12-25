@@ -17,7 +17,10 @@ records and checksums. The recovery and module versions remain pinned.
 Each bundle resolves the latest [stable KernelSU Next manager](https://github.com/KernelSU-Next/KernelSU-Next/releases/latest)
 before checking the kernel cache. The fetcher selects the standard release APK,
 checks the published SHA-256, verifies the driver's trusted v2 signing certificate,
-and checks the Android package, version and minimum SDK. Missing or ambiguous
+and checks the Android package, version and minimum SDK. It also compares
+the manager release's UAPI header against the selected driver's interface.
+A mismatch stops packaging before a manager can be paired with the wrong
+driver. Missing or ambiguous
 assets and failed checks stop the build. The download uses a fixed local name
 `03-Root/KernelSU_Next-release.apk`. See `companion-sources.json` for its exact
 version, build number, URL and hashes. Updating the bundled APK does not install

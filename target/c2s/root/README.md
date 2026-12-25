@@ -2,8 +2,54 @@
 
 The Exynos SM-N986B/DS target is `c2s`. The ROM incorporates ArtisanROM Aether
 4.0.2 through `b576e112`. Both profiles use ArtisanKRNL 5.0.0 (`0fc53c9a`)
-and the same KernelSU Next manual hook (`c81cdf51`). The full source revisions
-and SU Log patch checksum are recorded in `kernel-sources.txt` in each build.
+and the KernelSU Next manual hook. The bundle uses `c81cdf51` by default.
+Image builds record source revisions, the driver version and the SU Log
+patch checksum in `kernel-sources.txt`.
+
+## Updated driver compatibility check
+
+The driver is selected separately from the baseline or extended kernel
+configuration. The official Manager 3.4.2 requires an exact interface
+match for full functionality. It uses UAPI 5 and lists 33188 as its minimum
+driver version. The APK build number is independent of the driver number.
+
+| `C2S_KSU_DRIVER` | Source | Manager interface | Use |
+| --- | --- | --- | --- |
+| `bundled` | `c81cdf51` (33313) | 5 | Unchanged default for existing bundle workflows |
+| `updated` | `465490a2` (33314) with selected December fixes | 5 | Standalone candidate for Manager 3.4.2 |
+| `upstream` | `aff55cb1` (33337) | 7 | Compile check only until a matching stable manager is available |
+
+The updated driver uses the last UAPI 5 revision on the upstream legacy
+branch. `next-stable.patch` backports manager rescanning, file notification
+lifetime fixes, file reference handling, safer SELinux allocation, policy
+permission checks and rate limiting for rejected requests. It retains the
+version 5 interface without changing the advertised version. The newer
+preinit and UID snapshot interfaces are excluded.
+
+Both new paths use upstream's SELinux locking fix, align the Artisan read
+and exec calls with the driver signatures and retain the SU Log repair.
+Neither includes the third-party SUSFS integration.
+
+For a source and link check, run from the ROM root with Clang, LLD, LLVM
+tools, make, a host C compiler, bc, bison, flex, libelf and OpenSSL development
+headers available, along with the manager verification tools below.
+
+```bash
+C2S_KSU_DRIVER=updated C2S_KERNEL_PROFILE=extended \
+  bash target/c2s/root/build-kernel.sh out/c2s-driver-check --check-driver
+```
+
+This mode uses LLVM on PATH. It builds the driver, SELinux and the kernel
+callers, partially links the ARM64 objects and checks the resolved configuration.
+The extended check also links Baseband Guard and the affected cgroup code.
+A successful check leaves `driver-check.config` in the output directory.
+The updated check also verifies the manager. The upstream compile check
+skips manager packaging. Neither produces a boot image or establishes that
+a device boots or recognizes the manager.
+
+Without `--check-driver`, the standalone builder uses Artisan's Android Clang
+toolchain for an image build. Keep a separate output directory per driver and
+profile. The raw boot and DTBO images are build inputs for ROM packaging.
 
 ## SU Log repair
 

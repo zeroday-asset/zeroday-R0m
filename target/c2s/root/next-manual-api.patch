@@ -1,0 +1,38 @@
+diff --git a/fs/exec.c b/fs/exec.c
+index 96f0a37..081345c 100644
+--- a/fs/exec.c
++++ b/fs/exec.c
+@@ -1925,7 +1925,9 @@ int do_execve(struct filename *filename,
+ 	struct user_arg_ptr argv = { .ptr.native = __argv };
+ 	struct user_arg_ptr envp = { .ptr.native = __envp };
+ #ifdef CONFIG_KSU
+-	ksu_handle_execveat((int *)AT_FDCWD, &filename, &argv, &envp, 0);
++	int fd = AT_FDCWD, flags = 0;
++
++	ksu_handle_execveat(&fd, &filename, &argv, &envp, &flags);
+ #endif
+ 	return do_execveat_common(AT_FDCWD, filename, argv, envp, 0);
+ }
+diff --git a/fs/read_write.c b/fs/read_write.c
+index 035beed..a47bb1e 100644
+--- a/fs/read_write.c
++++ b/fs/read_write.c
+@@ -606,15 +606,14 @@ ssize_t ksys_read(unsigned int fd, char __user *buf, size_t count)
+ 
+ #ifdef CONFIG_KSU
+ extern bool ksu_vfs_read_hook __read_mostly;
+-extern __attribute__((cold)) int ksu_handle_sys_read(unsigned int fd,
+-				char __user **buf_ptr, size_t *count_ptr);
++extern void ksu_handle_sys_read(unsigned int fd);
+ #endif
+ 
+ SYSCALL_DEFINE3(read, unsigned int, fd, char __user *, buf, size_t, count)
+ {
+ #ifdef CONFIG_KSU
+-	if (unlikely(ksu_vfs_read_hook)) 
+-		ksu_handle_sys_read(fd, &buf, &count);
++	if (unlikely(ksu_vfs_read_hook))
++		ksu_handle_sys_read(fd);
+ #endif
+ 	return ksys_read(fd, buf, count);
+ }
