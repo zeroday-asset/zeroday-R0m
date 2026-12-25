@@ -1,0 +1,14 @@
+ViPER4Android RE for c2s
+
+The ROM includes the app and its driver. Leave any separate ViPER driver
+module disabled. New builds check both upstream releases and require a
+matching 2.1.x pair. On the phone, check for updates in ViPER and confirm
+driver compatibility before updating. Existing preferences may persist.
+
+Extract the Recommended ZIP to Downloads. Do not flash it.
+In ViPER settings use Import Preset and select files from Preset/JSON_V2.
+Use Import Kernel for impulse responses from Kernel and Import VDC for
+calibration files from DDC as needed. Start at low volume with Global
+mode off. Some profiles enable Master when applied.
+
+Preset source https://github.com/syntaxticsugr/ViPER4Android-Presets/releases/tag/v4.0.0

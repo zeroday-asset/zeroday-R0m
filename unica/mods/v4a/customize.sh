@@ -1,10 +1,16 @@
 # https://github.com/likelikeslike/ViPERFX_RE/blob/dev/module/post-fs-data.sh
 # https://github.com/likelikeslike/ViPERFX_RE/blob/dev/module/common/install.sh
 
-LOG_STEP_IN "- Adding ViPER4Android-RE v2.1.0"
+LOG_STEP_IN "- Adding ViPER4Android-RE"
 
-ADD_TO_WORK_DIR "$SRC_DIR/unica/mods/v4a" "vendor" "lib/soundfx/libv4a_re.so" 0 0 644 "u:object_r:vendor_file:s0"
-ADD_TO_WORK_DIR "$SRC_DIR/unica/mods/v4a" "vendor" "lib64/soundfx/libv4a_re.so" 0 0 644 "u:object_r:vendor_file:s0"
+V4A_SOURCE="$SRC_DIR/unica/mods/v4a"
+if [[ "$TARGET_CODENAME" == c2s ]]; then
+    V4A_SOURCE="$OUT_DIR/target/c2s/viper"
+    python3 "$SRC_DIR/target/c2s/baseline/viper.py" "$V4A_SOURCE" || return 1
+fi
+
+ADD_TO_WORK_DIR "$V4A_SOURCE" "vendor" "lib/soundfx/libv4a_re.so" 0 0 644 "u:object_r:vendor_file:s0"
+ADD_TO_WORK_DIR "$V4A_SOURCE" "vendor" "lib64/soundfx/libv4a_re.so" 0 0 644 "u:object_r:vendor_file:s0"
 
 if [[ "$TARGET_CODENAME" == c2s ]]; then
     # The c2s HAL also loads audio_effects_sec.xml. Registering in both
@@ -49,7 +55,11 @@ done
 V4A_APK="https://github.com/likelikeslike/ViPER4Android/releases/download/2.1.0/ViPER4Android-2.1.0.apk"
 APK_PATH="system/preload/Viper4AndroidFX-RE/com.llsl.viper4android==/base.apk"
 
-DOWNLOAD_FILE "$V4A_APK" "$WORK_DIR/system/$APK_PATH"
+if [[ "$TARGET_CODENAME" == c2s ]]; then
+    install -Dm644 "$V4A_SOURCE/base.apk" "$WORK_DIR/system/$APK_PATH"
+else
+    DOWNLOAD_FILE "$V4A_APK" "$WORK_DIR/system/$APK_PATH"
+fi
 
 sed -i "/system\/preload/d" "$WORK_DIR/configs/fs_config-system"
 sed -i "/system\/preload/d" "$WORK_DIR/configs/file_context-system"

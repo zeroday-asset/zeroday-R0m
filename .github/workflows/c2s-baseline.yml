@@ -133,6 +133,11 @@ jobs:
           test -s dist/04-Restore-Boot/dtbo.img
           mv "${roms[0]}" dist/01-ROM/
           cp -a "$C2S_COMPANIONS_DIR"/. dist/
+          mkdir -p dist/05-Audio
+          pack=ViPER4Android-Presets-v4.0.0-Recommended.zip
+          curl -fsSL --retry 3 "https://github.com/syntaxticsugr/ViPER4Android-Presets/releases/download/v4.0.0/$pack" -o "dist/05-Audio/$pack"
+          echo "6d5f819c531561a6490032289987948ad858a57c698fe360f1d8305d262aa36f  dist/05-Audio/$pack" | sha256sum -c -
+          cp target/c2s/baseline/VIPER.txt dist/05-Audio/
           cp target/c2s/baseline/START-HERE.txt dist/00-START-HERE.txt
           cp "$C2S_ROOT_KERNEL_DIR"/{kernel.config,kernel-sources.txt} dist/
           printf 'ROM source %s\nActions run %s/%s/actions/runs/%s\n' \
