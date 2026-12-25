@@ -8,6 +8,11 @@ on:
       - c2s-extended
   workflow_dispatch:
     inputs:
+      services:
+        description: Services (microG is experimental, clean install only)
+        type: choice
+        options: [stock, microg]
+        default: stock
       profile:
         description: Kernel configuration
         type: choice
@@ -15,6 +20,7 @@ on:
         default: baseline
 
 env:
+  C2S_SERVICES: ${{ inputs.services || 'stock' }}
   C2S_KERNEL_PROFILE: ${{ inputs.profile || (github.ref_name == 'c2s-extended' && 'extended') || 'baseline' }}
 
 permissions:
@@ -132,6 +138,10 @@ jobs:
           unzip -p "${roms[0]}" dtbo.img > dist/04-Restore-Boot/dtbo.img
           test -s dist/04-Restore-Boot/dtbo.img
           mv "${roms[0]}" dist/01-ROM/
+          if [[ "$C2S_SERVICES" == microg ]]; then
+            cp target/c2s/microg/README.md dist/00-MICROG.md
+            mv "dist/01-ROM/${roms[0]##*/}" "dist/01-ROM/microg-${roms[0]##*/}"
+          fi
           cp -a "$C2S_COMPANIONS_DIR"/. dist/
           mkdir -p dist/05-Audio
           pack=ViPER4Android-Presets-v4.0.0-Recommended.zip
@@ -150,7 +160,7 @@ jobs:
       - name: Upload the complete N986B package
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          name: N986B-Aether-4.0.2-${{ env.C2S_KERNEL_PROFILE }}-${{ github.sha }}
+          name: N986B-Aether-4.0.2-${{ env.C2S_SERVICES }}-${{ env.C2S_KERNEL_PROFILE }}-${{ github.sha }}
           path: dist/
           if-no-files-found: error
           compression-level: 0
