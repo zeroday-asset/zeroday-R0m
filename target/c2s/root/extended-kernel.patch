@@ -1,0 +1,87 @@
+diff --git a/build.sh b/build.sh
+index 1a74ac9..d3e8766 100755
+--- a/build.sh
++++ b/build.sh
+@@ -160,7 +160,7 @@ else
+ fi
+ echo "Generating configuration file..."
+ echo "-----------------------------------------------"
+-make ${MAKE_ARGS} -j$CORES exynos9830_defconfig $MODEL.config $KSU $RECOVERY || abort
++make ${MAKE_ARGS} -j$CORES exynos9830_defconfig $MODEL.config $KSU $RECOVERY artisan.config || abort
+ 
+ if [ ! -z "$DTBS" ]; then
+     MAKE_ARGS="$MAKE_ARGS dtbs"
+diff --git a/include/net/netprio_cgroup.h b/include/net/netprio_cgroup.h
+index 6041905..8ee5e06 100644
+--- a/include/net/netprio_cgroup.h
++++ b/include/net/netprio_cgroup.h
+@@ -32,7 +32,7 @@ static inline u32 task_netprioidx(struct task_struct *p)
+ 
+ 	rcu_read_lock();
+ 	css = task_css(p, net_prio_cgrp_id);
+-	idx = css->cgroup->id;
++	idx = css->id;
+ 	rcu_read_unlock();
+ 	return idx;
+ }
+diff --git a/net/core/netprio_cgroup.c b/net/core/netprio_cgroup.c
+index 2397866..7b19294 100644
+--- a/net/core/netprio_cgroup.c
++++ b/net/core/netprio_cgroup.c
+@@ -97,7 +97,7 @@ static int extend_netdev_table(struct net_device *dev, u32 target_idx)
+ static u32 netprio_prio(struct cgroup_subsys_state *css, struct net_device *dev)
+ {
+ 	struct netprio_map *map = rcu_dereference_rtnl(dev->priomap);
+-	int id = css->cgroup->id;
++	int id = css->id;
+ 
+ 	if (map && id < map->priomap_len)
+ 		return map->priomap[id];
+@@ -117,7 +117,7 @@ static int netprio_set_prio(struct cgroup_subsys_state *css,
+ 			    struct net_device *dev, u32 prio)
+ {
+ 	struct netprio_map *map;
+-	int id = css->cgroup->id;
++	int id = css->id;
+ 	int ret;
+ 
+ 	/* avoid extending priomap for zero writes */
+@@ -181,7 +181,7 @@ static void cgrp_css_free(struct cgroup_subsys_state *css)
+ 
+ static u64 read_prioidx(struct cgroup_subsys_state *css, struct cftype *cft)
+ {
+-	return css->cgroup->id;
++	return css->id;
+ }
+ 
+ static int read_priomap(struct seq_file *sf, void *v)
+@@ -243,7 +243,7 @@ static void net_prio_attach(struct cgroup_taskset *tset)
+ 	cgroup_sk_alloc_disable();
+ 
+ 	cgroup_taskset_for_each(p, css, tset) {
+-		void *v = (void *)(unsigned long)css->cgroup->id;
++		void *v = (void *)(unsigned long)css->id;
+ 
+ 		task_lock(p);
+ 		iterate_fd(p->files, 0, update_netprio, v);
+diff --git a/security/Kconfig b/security/Kconfig
+index d84c59e..a63976f 100644
+--- a/security/Kconfig
++++ b/security/Kconfig
+@@ -292,6 +292,7 @@ config LSM
+ 	  If unsure, leave this as the default.
+ 
+ source "security/Kconfig.hardening"
++source "security/baseband-guard/Kconfig"
+ 
+ endmenu
+ 
+diff --git a/security/Makefile b/security/Makefile
+index 829bc16..85e04e3 100644
+--- a/security/Makefile
++++ b/security/Makefile
+@@ -37,3 +37,4 @@ obj-$(CONFIG_BPF_LSM)			+= bpf/
+ subdir-$(CONFIG_INTEGRITY)		+= integrity
+ obj-$(CONFIG_INTEGRITY)			+= integrity/
+ 
++obj-$(CONFIG_BBG) += baseband-guard/

@@ -63,9 +63,10 @@ restrictions; config flags alone did not resolve every runtime constraint.
 Our first Droidspaces-enabled CI build exposed a separate Artisan-tree problem:
 enabling optional `CGROUP_NET_PRIO` compiles `include/net/netprio_cgroup.h`,
 which still reads `css->cgroup->id` after that field was removed by cgroup/BPF
-backports. The config now leaves this optional controller disabled. This does
-not disable bridge/NAT networking, cgroup BPF or CPU/memory/pids limits. It is
-a confirmed compilation issue in our tree, not evidence about March's failure.
+backports. The original workaround disabled this optional controller.
+The ArtisanKRNL 5 extended profile uses the controller's own `css->id` for
+priority tables, task lookups and socket updates. This resolves compilation.
+Runtime behavior and the cause of the March failure remain unverified.
 
 - Start/stop a Linux container repeatedly with global hiding enabled.
 - Confirm real container mounts and consistent fd/mountinfo/statfs metadata.

@@ -1,28 +1,54 @@
-From 50cb2ccbef7d84852f2600bb4d3e69f6bd736561 Mon Sep 17 00:00:00 2001
-From: ravindu644 <droidcasts@protonmail.com>
-Date: Sun, 22 Feb 2026 22:27:15 +0530
-Subject: [PATCH] [PATCH 2/2] Droidspaces/LXC: fix: restore cgroup file prefix
- handling for Droidspaces/LXC compatibility
-
-Signed-off-by: ravindu644 <droidcasts@protonmail.com>
----
- kernel/cgroup/cgroup.c | 5 +++++
- 1 file changed, 5 insertions(+)
+Adapted from ravindu644, 50cb2ccbef7d84852f2600bb4d3e69f6bd736561.
+Use the v1 controller name, handle link errors and remove aliases on teardown.
 
 diff --git a/kernel/cgroup/cgroup.c b/kernel/cgroup/cgroup.c
-index 694b1cc8d..d0d04bff1 100755
+index 11a8cb5..796274f 100644
 --- a/kernel/cgroup/cgroup.c
 +++ b/kernel/cgroup/cgroup.c
-@@ -3496,6 +3496,11 @@ static int cgroup_add_file(struct cgroup_subsys_state *css, struct cgroup *cgrp,
- 		spin_unlock_irq(&cgroup_file_kn_lock);
- 	}
- 
-+	if (cft->ss && (cgrp->root->flags & CGRP_ROOT_NOPREFIX) && !(cft->flags & CFTYPE_NO_PREFIX)) {
-+				snprintf(name, CGROUP_FILE_NAME_MAX, "%s.%s", cft->ss->name, cft->name);
-+				kernfs_create_link(cgrp->kn, name, kn);
-+	}
-+
- 	return 0;
+@@ -1603,6 +1603,21 @@ struct cgroup *cgroup_kn_lock_live(struct kernfs_node *kn, bool drain_offline)
+ 	return NULL;
  }
  
-
++/* Retain Android's unprefixed cpuset files and expose standard aliases
++ * for container runtimes on legacy noprefix mounts.
++ */
++static bool cgroup_needs_alias(struct cgroup *cgrp, const struct cftype *cft,
++			       char *name)
++{
++	if (!cft->ss || !(cgrp->root->flags & CGRP_ROOT_NOPREFIX) ||
++	    (cft->flags & CFTYPE_NO_PREFIX))
++		return false;
++
++	snprintf(name, CGROUP_FILE_NAME_MAX, "%s.%s", cft->ss->legacy_name,
++		 cft->name);
++	return true;
++}
++
+ static void cgroup_rm_file(struct cgroup *cgrp, const struct cftype *cft)
+ {
+ 	char name[CGROUP_FILE_NAME_MAX];
+@@ -1620,6 +1635,8 @@ static void cgroup_rm_file(struct cgroup *cgrp, const struct cftype *cft)
+ 		del_timer_sync(&cfile->notify_timer);
+ 	}
+ 
++	if (cgroup_needs_alias(cgrp, cft, name))
++		kernfs_remove_by_name(cgrp->kn, name);
+ 	kernfs_remove_by_name(cgrp->kn, cgroup_file_name(cgrp, cft, name));
+ }
+ 
+@@ -3987,6 +4004,15 @@ static int cgroup_add_file(struct cgroup_subsys_state *css, struct cgroup *cgrp,
+ 		return ret;
+ 	}
+ 
++	if (cgroup_needs_alias(cgrp, cft, name)) {
++		struct kernfs_node *alias = kernfs_create_link(cgrp->kn, name, kn);
++
++		if (IS_ERR(alias)) {
++			kernfs_remove(kn);
++			return PTR_ERR(alias);
++		}
++	}
++
+ 	if (cft->file_offset) {
+ 		struct cgroup_file *cfile = (void *)css + cft->file_offset;
+ 

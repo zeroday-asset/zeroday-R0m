@@ -1,4 +1,4 @@
-N986B BASELINE PACKAGE — ArtisanROM Aether 4.0.2 + KernelSU Next + SUSFS
+N986B TEST PACKAGE — ArtisanROM Aether 4.0.2 + KernelSU Next + SUSFS
 
 For SM-N986B / SM-N986B/DS (Exynos c2s) only.
 The ROM and kernel were built in the linked public GitHub Actions run.
@@ -12,9 +12,10 @@ WHAT YOU HAVE
 03-Root: KernelSU Next manager APK, SUSFS module, and optional KPM add-on.
 04-Restore-Boot: This ROM's exact boot/dtbo images before any KPM modification.
 
-The baseline uses Artisan's normal device kernel configuration plus our
-KernelSU/SUSFS integration. Experimental Droidspaces patches and configuration
-fragments are excluded. SUSFS userspace retains upstream global-hiding defaults.
+Check kernel-sources.txt for the build profile. Both profiles include the
+SU Log repair on ArtisanKRNL 5.0.0. Only the extended profile adds Baseband
+Guard and the Droidspaces and networking options. This provides kernel support
+only. Container operation and partition protection need device validation.
 This unofficial ROM uses test signing keys and does not include official OTA.
 
 BEFORE INSTALLING

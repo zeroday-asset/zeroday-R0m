@@ -1,13 +1,13 @@
-# N986B baseline build
+# N986B test builds
 
 This branch packages ArtisanROM Aether v4.0.2 for SM-N986B/DS with the pinned
 Artisan kernel, KernelSU Next, and compiled SUSFS. GitHub Actions builds the ROM
 and kernel from public source. The boot image is verified at 61,865,984 bytes.
 
-The kernel uses the native Artisan c2s configuration plus the KernelSU/SUSFS
-integration. No Droidspaces configuration fragment, cgroup patch or namespace
-hiding exception is applied. The build rejects an experimental container-hook
-symbol and compares embedded kernel configuration data with the actual build.
+The [kernel profiles](../root/README.md) share the SU Log repair. Check
+`kernel-sources.txt` to identify a build. Push builds on `c2s-baseline` and
+`c2s-artisan-sulog` use the baseline. The `c2s-extended` branch selects the
+extended configuration. Manual runs also offer both options.
 
 The download bundle contains the ROM, the unchanged official Artisan c2s
 TWRP/vbmeta Odin package, the KernelSU Next manager, the upstream SUSFS module,

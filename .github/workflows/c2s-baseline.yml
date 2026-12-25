@@ -1,15 +1,27 @@
-name: Build N986B baseline bundle
+name: Build N986B bundle
 
 on:
   push:
     branches:
       - c2s-baseline
+      - c2s-artisan-sulog
+      - c2s-extended
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: Kernel configuration
+        type: choice
+        options: [baseline, extended]
+        default: baseline
+
+env:
+  C2S_KERNEL_PROFILE: ${{ inputs.profile || (github.ref_name == 'c2s-extended' && 'extended') || 'baseline' }}
 
 permissions:
   contents: read
 
 concurrency:
-  group: c2s-baseline-${{ github.ref }}
+  group: c2s-baseline-${{ github.ref }}-${{ inputs.profile || (github.ref_name == 'c2s-extended' && 'extended') || 'baseline' }}
   cancel-in-progress: true
 
 jobs:
@@ -55,7 +67,7 @@ jobs:
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: ${{ env.C2S_ROOT_KERNEL_DIR }}
-          key: c2s-baseline-kernel-v1-${{ hashFiles('target/c2s/root/build-kernel.sh', 'target/c2s/root/kernelsu-susfs.patch') }}
+          key: c2s-kernel-v2-${{ env.C2S_KERNEL_PROFILE }}-${{ hashFiles('target/c2s/root/**') }}
 
       - name: Build and inspect the c2s kernel
         if: steps.kernel-cache.outputs.cache-hit != 'true'
@@ -71,7 +83,7 @@ jobs:
       - name: Preserve kernel build outputs
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          name: n986b-baseline-kernel-inputs-${{ github.sha }}
+          name: n986b-${{ env.C2S_KERNEL_PROFILE }}-kernel-inputs-${{ github.sha }}
           path: ${{ env.C2S_ROOT_KERNEL_DIR }}/
           if-no-files-found: error
           compression-level: 0
@@ -130,10 +142,10 @@ jobs:
             find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
           )
 
-      - name: Upload the complete N986B baseline package
+      - name: Upload the complete N986B package
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          name: N986B-Aether-4.0.2-Baseline-${{ github.sha }}
+          name: N986B-Aether-4.0.2-${{ env.C2S_KERNEL_PROFILE }}-${{ github.sha }}
           path: dist/
           if-no-files-found: error
           compression-level: 0

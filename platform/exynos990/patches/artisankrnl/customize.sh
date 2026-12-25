@@ -99,6 +99,9 @@ REPLACE_KERNEL_BINARIES()
 
     # 4. Apply the selinux/KSU fixes (must run after the reset above)
     APPLY_SEPOLICY_FIX
+    if [[ "$TARGET_CODENAME" == c2s ]]; then
+        APPLY_PATCH_ONCE "$KERNEL_TMP_DIR/KernelSU-Next" "$(pwd)/target/c2s/root/sulog-user-argv.patch" "c2s SU Log fix"
+    fi
 
     # 5. Execute Build
     LOG "- Starting kernel build process."
