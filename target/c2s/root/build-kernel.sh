@@ -64,6 +64,8 @@ download_tree() {
 
 download_tree Android-Artisan/android_kernel_samsung_exynos990 "$kernel_rev" "$work_dir/kernel"
 cd "$work_dir/kernel"
+git apply --whitespace=error-all "$source_dir/cirrus-cal-retry.patch"
+python3 "$source_dir/test-cirrus-cal.py" "$PWD"
 mkdir -p KernelSU-Next toolchain/clang_14
 download_tree KernelSU-Next/KernelSU-Next "$ksu_rev" KernelSU-Next
 if [[ "$driver" != bundled ]]; then
@@ -81,7 +83,7 @@ python3 "$source_dir/test-sulog.py" KernelSU-Next
 if [[ "$profile" == extended ]]; then
     bash "$source_dir/extended.sh" prepare "$PWD"
 fi
-required=(MODEL_C2S COMPAT SECURITY_SELINUX KSU_MANUAL_HOOK KSU KALLSYMS KALLSYMS_ALL EROFS_FS)
+required=(MODEL_C2S MFD_CS35L41 SND_SOC_CS35L41 COMPAT SECURITY_SELINUX KSU_MANUAL_HOOK KSU KALLSYMS KALLSYMS_ALL EROFS_FS)
 if [[ "$driver" == bundled ]]; then
     printf '\nCONFIG_KSU_SUSFS=y\n# CONFIG_KSU_SUSFS_TRY_UMOUNT is not set\n' >> arch/arm64/configs/ksu.config
     required+=(KSU_SUSFS KSU_SUSFS_SUS_MOUNT)
@@ -134,6 +136,7 @@ install -m 0644 out/.config "$output_dir/kernel.config"
 {
     printf 'Artisan kernel %s\nKernelSU Next %s\nProfile %s\n' "$kernel_rev" "$ksu_rev" "$profile"
     printf 'Driver %s (%s) UAPI %s\n' "$driver" "$KSU_VERSION_OVERRIDE" "$driver_uapi"
+    printf 'Cirrus calibration patch SHA256 %s\n' "$(sha256sum "$source_dir/cirrus-cal-retry.patch" | cut -d' ' -f1)"
     printf 'SU Log patch SHA256 %s\n' "$(sha256sum "$source_dir/sulog-user-argv.patch" | cut -d' ' -f1)"
     if [[ "$profile" == extended ]]; then
         printf 'Baseband Guard %s\n' "$(git -C security/baseband-guard rev-parse HEAD)"

@@ -65,6 +65,32 @@ filename. The patch leaves the logging toggle and permission checks unchanged.
 The build runs `test-sulog.py` against the patched sources with simulated user
 memory before compiling. This does not test a running phone.
 
+## Speaker calibration
+
+The c2s kernel applies `cirrus-cal-retry.patch` to the CS35L41 driver.
+On two recorded boots, the audio service received a termination signal
+during receiver DSP startup. All four receiver calibration reads failed.
+The bottom amplifier subsequently loaded its calibration. The original
+driver cached failed reads as complete, which could keep fallback values
+in use after the service restarted.
+
+On a read failure the patched driver uses the existing amplifier defaults,
+marks missing monitor calibration invalid and retries the full set on the
+next DSP power-up. It only caches complete reads. It keeps the original
+12-byte file format and adds a separate terminator for parsing. It does
+not write to EFS, raise gain or disable speaker protection.
+
+`test-cirrus-cal.py` uses the patched C functions with simulated read errors,
+short reads and malformed records. The ARM64 check also compiles the
+calibration and codec objects. Neither test measures loudness. During device
+validation, keep the phone away from the ear, start at low volume, and compare
+ringtone preview with ordinary media. After a service restart check whether
+the receiver reports valid monitor calibration on the next power-up.
+
+The previous ROM also reported missing SoundBoosterEQ stages. The shared
+Exynos 990 port replaces the source's newer SoundBooster stack with the
+target's 1050 stack. The kernel change leaves that separate ROM issue open.
+
 ## Build profiles
 
 Choose a profile in the **Build N986B bundle** workflow, or set

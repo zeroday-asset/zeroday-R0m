@@ -1,0 +1,143 @@
+diff --git a/drivers/mfd/cirrus-cal.c b/drivers/mfd/cirrus-cal.c
+index 8c93489..bd83684 100644
+--- a/drivers/mfd/cirrus-cal.c
++++ b/drivers/mfd/cirrus-cal.c
+@@ -791,7 +791,7 @@ static int cirrus_cal_read_file(char *filename, int *value)
+ {
+ 	struct file *cal_filp;
+ 	mm_segment_t old_fs = get_fs();
+-	char str[12] = {0};
++	char str[12 + 1] = {0};
+ 	int ret;
+ 
+ 	set_fs(get_ds());
+@@ -804,12 +804,14 @@ static int cirrus_cal_read_file(char *filename, int *value)
+ 		goto err_open;
+ 	}
+ 
+-	ret = vfs_read(cal_filp, (char __user *)str, sizeof(str),
++	ret = vfs_read(cal_filp, (char __user *)str, sizeof(str) - 1,
+ 						&cal_filp->f_pos);
+-	if (ret != sizeof(str)) {
+-		dev_err(cirrus_cal->dev, "Failed to read calibration file %s\n",
+-			filename);
+-		ret = -EIO;
++	if (ret != sizeof(str) - 1) {
++		dev_err_ratelimited(cirrus_cal->dev,
++				    "Calibration read failed for %s: %d\n",
++				    filename, ret);
++		if (ret >= 0)
++			ret = -EIO;
+ 		goto err_read;
+ 	}
+ 
+@@ -829,20 +831,16 @@ err_open:
+ 
+ int cirrus_cal_apply(const char *mfd_suffix)
+ {
+-	unsigned int temp, rdc, status, checksum, vsc, isc;
++	unsigned int temp, rdc, status, checksum, vsc = 0, isc = 0;
+ 	unsigned int vimon_cal_status = CS35L41_CAL_VIMON_STATUS_SUCCESS;
+-	int ret = 0;
++	int ret, read_error = 0;
+ 	struct cirrus_mfd_amp *amp = cirrus_cal_get_amp_from_suffix(mfd_suffix);
+-	struct regmap *regmap = amp->regmap;
++	struct regmap *regmap;
+ 	char *efs_name;
+ 
+-	if (!cirrus_cal)
+-		return 0;
+-
+ 	if (!amp)
+ 		return 0;
+-
+-	efs_name = kzalloc(PAGE_SIZE, GFP_KERNEL);
++	regmap = amp->regmap;
+ 
+ 	if (cirrus_cal->efs_cache_read[amp->index] == 1) {
+ 		rdc = cirrus_cal->efs_cache_rdc[amp->index];
+@@ -851,20 +849,26 @@ int cirrus_cal_apply(const char *mfd_suffix)
+ 		isc = cirrus_cal->efs_cache_isc[amp->index];
+ 		vimon_cal_status = cirrus_cal->efs_cache_vimon_cal[amp->index];
+ 	} else {
++		efs_name = kzalloc(PAGE_SIZE, GFP_KERNEL);
++		if (!efs_name)
++			return -ENOMEM;
++
+ 		snprintf(efs_name,
+ 			PAGE_SIZE, "%s%s",
+ 			CIRRUS_CAL_RDC_SAVE_LOCATION,
+ 			mfd_suffix);
+ 		ret = cirrus_cal_read_file(efs_name, &rdc);
+ 		if (ret < 0) {
+-			dev_err(cirrus_cal->dev,
++			read_error = ret;
++			dev_err_ratelimited(cirrus_cal->dev,
+ 				"No saved rdc, writing default\n");
+ 			rdc = CS34L40_CAL_RDC_DEFAULT;
+ 		}
+ 		ret = cirrus_cal_read_file(CIRRUS_CAL_TEMP_SAVE_LOCATION,
+ 						&temp);
+ 		if (ret < 0) {
+-			dev_err(cirrus_cal->dev,
++			read_error = ret;
++			dev_err_ratelimited(cirrus_cal->dev,
+ 				"No saved temp, writing default\n");
+ 			temp = CS34L40_CAL_AMBIENT_DEFAULT;
+ 		}
+@@ -875,7 +879,8 @@ int cirrus_cal_apply(const char *mfd_suffix)
+ 			mfd_suffix);
+ 		ret = cirrus_cal_read_file(efs_name, &vsc);
+ 		if (ret < 0) {
+-			dev_err(cirrus_cal->dev,
++			read_error = ret;
++			dev_err_ratelimited(cirrus_cal->dev,
+ 				"No saved vsc Left\n");
+ 			vimon_cal_status = CS35L41_CAL_VIMON_STATUS_INVALID;
+ 		}
+@@ -886,18 +891,28 @@ int cirrus_cal_apply(const char *mfd_suffix)
+ 			mfd_suffix);
+ 		ret = cirrus_cal_read_file(efs_name, &isc);
+ 		if (ret < 0) {
+-			dev_err(cirrus_cal->dev,
++			read_error = ret;
++			dev_err_ratelimited(cirrus_cal->dev,
+ 				"No saved isc Left\n");
+ 			vimon_cal_status = CS35L41_CAL_VIMON_STATUS_INVALID;
+ 		}
+ 
+ 
+-		cirrus_cal->efs_cache_rdc[amp->index] = rdc;
+-		cirrus_cal->efs_cache_vsc[amp->index] = vsc;
+-		cirrus_cal->efs_cache_isc[amp->index] = isc;
+-		cirrus_cal->efs_cache_vimon_cal[amp->index] = vimon_cal_status;
+-		cirrus_cal->efs_cache_temp = temp;
+-		cirrus_cal->efs_cache_read[amp->index] = 1;
++		kfree(efs_name);
++
++		/*
++		 * The audio service may restart during DSP power-up. Keep
++		 * fallback values for this activation only. Retry the full
++		 * calibration on the next power-up, without changing EFS.
++		 */
++		if (!read_error) {
++			cirrus_cal->efs_cache_rdc[amp->index] = rdc;
++			cirrus_cal->efs_cache_vsc[amp->index] = vsc;
++			cirrus_cal->efs_cache_isc[amp->index] = isc;
++			cirrus_cal->efs_cache_vimon_cal[amp->index] = vimon_cal_status;
++			cirrus_cal->efs_cache_temp = temp;
++			cirrus_cal->efs_cache_read[amp->index] = 1;
++		}
+ 	}
+ 
+ 	status = 1;
+@@ -919,8 +934,7 @@ int cirrus_cal_apply(const char *mfd_suffix)
+ 	regmap_write(regmap, CS35L41_VIMON_CAL_VSC, vsc);
+ 	regmap_write(regmap, CS35L41_VIMON_CAL_ISC, isc);
+ 
+-	kfree(efs_name);
+-	return ret;
++	return read_error;
+ }
+ EXPORT_SYMBOL_GPL(cirrus_cal_apply);
+ 

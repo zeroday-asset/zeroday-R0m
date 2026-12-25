@@ -7,7 +7,8 @@ uapi=${2:?Specify the driver interface version}
 make_args=(-j"${JOBS:-4}" LLVM=1 LLVM_IAS=1 ARCH=arm64 O=out)
 fragments=(exynos9830_defconfig c2s.config ksu.config)
 objects=(fs/exec.o fs/open.o fs/read_write.o fs/stat.o fs/devpts/inode.o
-         drivers/input/input.o kernel/reboot.o security/security.o)
+         drivers/input/input.o kernel/reboot.o security/security.o
+         drivers/mfd/cirrus-cal.o sound/soc/codecs/cs35l41.o)
 archives=(drivers/kernelsu/built-in.a security/selinux/built-in.a)
 targets=(drivers/kernelsu/)
 if [[ "$profile" == extended ]]; then
@@ -34,7 +35,7 @@ make "${make_args[@]}" "${targets[@]}" "${objects[@]}"
         exit 1
     fi
     llvm-nm --defined-only next-check.o > next-check.symbols
-    symbols=(kernelsu_init ksu_handle_execveat ksu_handle_sys_read ksu_handle_sys_reboot
+    symbols=(cirrus_cal_apply kernelsu_init ksu_handle_execveat ksu_handle_sys_read ksu_handle_sys_reboot
              ksu_sulog_capture_manual_execve ksu_throne_tracker_init)
     if [[ "$uapi" == 7 ]]; then
         symbols+=(ksu_module_blacklist_init ksu_get_uid_policy_snapshot)
