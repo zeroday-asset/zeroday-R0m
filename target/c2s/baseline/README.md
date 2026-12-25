@@ -33,3 +33,17 @@ This unofficial ROM uses test signing keys and omits official OTA updates.
 Read [START-HERE.txt](../baseline/START-HERE.txt) before flashing.
 The outer GitHub artifact ZIP is a download bundle, not a recovery-flashable ZIP.
 The ROM ZIP inside its 01-ROM directory already includes our kernel.
+
+## Quiet media with loud system sounds
+
+The c2s ROM bundles ViPER4Android RE. Its build script registers the effect
+only in the primary vendor effects XML, falling back to the Samsung vendor
+XML if the primary file is absent. A kernel-only update leaves these files
+unchanged. A separate ViPER module can still modify them at boot.
+
+For a playback comparison, turn Media down and keep the phone away from
+your ear. Switch off ViPER Master for the speaker and replay the same local
+clip, increasing Media gradually. If it stays quiet and a separate ViPER
+module is enabled, disable just that module, reboot, and repeat with Master
+still off. The bundled driver remains available after disabling the module.
+The duplicate effect warning alone does not establish a loss of volume.

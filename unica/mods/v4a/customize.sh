@@ -6,12 +6,29 @@ LOG_STEP_IN "- Adding ViPER4Android-RE v2.1.0"
 ADD_TO_WORK_DIR "$SRC_DIR/unica/mods/v4a" "vendor" "lib/soundfx/libv4a_re.so" 0 0 644 "u:object_r:vendor_file:s0"
 ADD_TO_WORK_DIR "$SRC_DIR/unica/mods/v4a" "vendor" "lib64/soundfx/libv4a_re.so" 0 0 644 "u:object_r:vendor_file:s0"
 
-# Same config search as upstream common/install.sh (/odm /system /vendor)
-CFGS_PATHS=("$WORK_DIR/system" "$WORK_DIR/vendor")
-[ -d "$WORK_DIR/odm" ] && CFGS_PATHS+=("$WORK_DIR/odm")
-CFGS="$(find "${CFGS_PATHS[@]}" -type f \( -name "*audio_effects*.conf" -o -name "*audio_effects*.xml" \))"
+if [[ "$TARGET_CODENAME" == c2s ]]; then
+    # The c2s HAL also loads audio_effects_sec.xml. Registering in both
+    # duplicates the UUID. Keep the vendor effect out of audioserver's
+    # separate system effects configuration as well.
+    CFGS=("$WORK_DIR/vendor/etc/audio_effects.xml")
+    if [[ ! -f "${CFGS[0]}" ]]; then
+        CFGS=("$WORK_DIR/vendor/etc/audio_effects_sec.xml")
+    fi
+    if [[ ! -f "${CFGS[0]}" ]] ||
+            ! grep -qx '[[:space:]]*<libraries>[[:space:]]*' "${CFGS[0]}" ||
+            ! grep -qx '[[:space:]]*<effects>[[:space:]]*' "${CFGS[0]}"; then
+        LOGW "Skipping ViPER registration: no supported c2s vendor effects XML"
+        LOG_STEP_OUT
+        return 0
+    fi
+else
+    # Same config search as upstream common/install.sh (/odm /system /vendor)
+    CFGS_PATHS=("$WORK_DIR/system" "$WORK_DIR/vendor")
+    [ -d "$WORK_DIR/odm" ] && CFGS_PATHS+=("$WORK_DIR/odm")
+    mapfile -d '' -t CFGS < <(find "${CFGS_PATHS[@]}" -type f \( -name "*audio_effects*.conf" -o -name "*audio_effects*.xml" \) -print0)
+fi
 
-for f in ${CFGS}; do
+for f in "${CFGS[@]}"; do
     case "$f" in
         *.conf)
             sed -i "/v4a_standard_re {/,/}/d" "$f"
@@ -22,8 +39,8 @@ for f in ${CFGS}; do
         *.xml) 
             sed -i "/v4a_standard_re/d" "$f"
             sed -i "/v4a_re/d" "$f"
-            sed -i "/<libraries>/ a\        <library name=\"v4a_re\" path=\"libv4a_re.so\"\/>" "$f"
-            sed -i "/<effects>/ a\        <effect name=\"v4a_standard_re\" library=\"v4a_re\" uuid=\"90380da3-8536-4744-a6a3-5731970e640f\"\/>" "$f"
+            sed -i "/^[[:space:]]*<libraries>[[:space:]]*$/ a\        <library name=\"v4a_re\" path=\"libv4a_re.so\"\/>" "$f"
+            sed -i "/^[[:space:]]*<effects>[[:space:]]*$/ a\        <effect name=\"v4a_standard_re\" library=\"v4a_re\" uuid=\"90380da3-8536-4744-a6a3-5731970e640f\"\/>" "$f"
             ;;
     esac
 done
