@@ -12,14 +12,18 @@ url="https://github.com/mrndstvndv/termux-ghostty/releases/download/v${version}/
 digest=f83ad2ee06440cdc22b5f287ec10f2e11b0eba2cf3b8e30aa525c724c5a9abdf
 certificate=f24803772e2d722d9074c00e445968014325598b4eda03bada0c6bb7889a05fd
 apk="$stage/$asset"
-curl --proto '=https' --proto-redir '=https' --retry 3 --max-time 300 -fsSL "$url" -o "$apk"
+if [[ -n "${C2S_LOCAL_CACHE_DIR:-}" ]]; then
+    install -m644 "$C2S_LOCAL_CACHE_DIR/apps/$asset" "$apk"
+else
+    curl --proto '=https' --proto-redir '=https' --retry 3 --max-time 300 -fsSL "$url" -o "$apk"
+fi
 echo "$digest  $apk" | sha256sum -c -
 apksigner verify --print-certs "$apk" > "$stage/certs"
 mapfile -t certs < <(sed -n 's/^Signer #[0-9]* certificate SHA-256 digest: //p' "$stage/certs")
 [[ "${#certs[@]}" == 1 && "${certs[0]}" == "$certificate" ]]
 aapt dump badging "$apk" > "$stage/badging"
 grep -q "^package: name='com.termux'" "$stage/badging"
-grep -q "^native-code: 'arm64-v8a'$" "$stage/badging"
+grep -Eq "^native-code: 'arm64-v8a'[[:space:]]*$" "$stage/badging"
 grep -q "versionName='$version'" "$stage/badging"
 
 # Do not overwrite existing installations or add privileged permissions.

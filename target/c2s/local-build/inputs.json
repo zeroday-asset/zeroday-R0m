@@ -1,0 +1,66 @@
+{
+  "kernel": {
+    "repository": "zeroday-asset/zeroday-R0m",
+    "source_run": 51939214505,
+    "artifact_id": 17909323520,
+    "source_commit": "9004adf76bce032a10084f0caa79f2be5e42b797",
+    "root_tree": "7228280d008173b4447aa03ede6ace283cdb99bc",
+    "archive": "N986B-extended-kernel-inputs-9004adf7.zip",
+    "sha256": "df5f654c2185b9dbd11e4013f18e8bcfe468c05a22a77264e4643749e4bd1fdc",
+    "files": {
+      "boot.img": 46774272,
+      "dtbo.img": 2183548,
+      "kernel-sources.txt": 396,
+      "kernel.config": 186362
+    }
+  },
+  "firmware": {
+    "source": {
+      "model": "SM-S926B",
+      "csc": "EUX",
+      "version": "S926BXXSHDZI1/S926BOXMHDZI1/S926BXXSHDZI1"
+    },
+    "target": {
+      "model": "SM-N986B",
+      "csc": "AUT",
+      "version": "N986BXXSIHYH3/N986BOXMIHYH3/N986BXXSIHYH3/N986BXXSIHYH3"
+    }
+  },
+  "manager": {
+    "name": "03-Root/KernelSU_Next-release.apk",
+    "url": "https://github.com/KernelSU-Next/KernelSU-Next/releases/download/v3.4.2/KernelSU_Next_v3.4.2_33355-release.apk",
+    "sha256": "774a5511f7034a4930e881114e202319cbdc34c5aaaa5c7c6b6d2902364e4c58",
+    "source": "https://github.com/KernelSU-Next/KernelSU-Next/releases/tag/v3.4.2",
+    "version": "v3.4.2",
+    "versionCode": 33355,
+    "signer_sha256": "79e590113c4c4c0c222978e413a5faa801666957b1212a328e46c00c69821bf7",
+    "uapi": 5
+  },
+  "assets": [
+    {
+      "path": "apps/termux_4.13.1_arm64-v8a.apk",
+      "url": "https://github.com/mrndstvndv/termux-ghostty/releases/download/v4.13.1/termux_4.13.1_arm64-v8a.apk",
+      "sha256": "f83ad2ee06440cdc22b5f287ec10f2e11b0eba2cf3b8e30aa525c724c5a9abdf"
+    },
+    {
+      "path": "apps/159.0.8154.112-1797593673-arm64-v8a.apk",
+      "url": "https://github.com/jqssun/android-titanium-browser/releases/download/v159.0.8154.112/159.0.8154.112-1797593673-arm64-v8a.apk",
+      "sha256": "aeb5a4f3a9bca065c8361025d50a431add161dba0884ddd4178a17e062213587"
+    },
+    {
+      "path": "viper/base.apk",
+      "url": "https://github.com/likelikeslike/ViPER4Android/releases/download/2.1.2/ViPER4Android-2.1.2.apk",
+      "sha256": "e53c3b9d6594e74961e66997a1b8b54736dfc0748f283a2ad47a384e8d3d9bae"
+    },
+    {
+      "path": "viper/driver.zip",
+      "url": "https://github.com/likelikeslike/ViPERFX_RE/releases/download/v2.1.2/ViPER4Android-RE-v2.1.2.zip",
+      "sha256": "16155702c772c4ba68b2dd0bd8c0b3cc5c0d2811b8e9bf4fca99ebd1343342f3"
+    },
+    {
+      "path": "audio/ViPER4Android-Presets-v4.0.0-Recommended.zip",
+      "url": "https://github.com/syntaxticsugr/ViPER4Android-Presets/releases/download/v4.0.0/ViPER4Android-Presets-v4.0.0-Recommended.zip",
+      "sha256": "6d5f819c531561a6490032289987948ad858a57c698fe360f1d8305d262aa36f"
+    }
+  ]
+}

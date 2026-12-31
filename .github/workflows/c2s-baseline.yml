@@ -68,43 +68,47 @@ jobs:
           echo "C2S_ROOT_KERNEL_DIR=$RUNNER_TEMP/c2s-kernel" >> "$GITHUB_ENV"
           echo "C2S_COMPANIONS_DIR=$RUNNER_TEMP/c2s-companions" >> "$GITHUB_ENV"
 
-      - name: Verify the latest stable manager and pinned companions
+      - name: Configure pinned personal build inputs
+        if: github.ref_name == 'c2s-personal' && env.C2S_KERNEL_PROFILE == 'extended'
         run: |
-          python3 target/c2s/baseline/fetch-companions.py "$C2S_COMPANIONS_DIR"
-          python3 target/c2s/baseline/verify-recovery.py \
-            "$C2S_COMPANIONS_DIR/02-Recovery/ArtisanROM_SM-N985F_SM-N986B_20260202.tar" \
-            "$C2S_COMPANIONS_DIR/recovery-inspection.json"
+          echo "C2S_LOCAL_CACHE_DIR=$RUNNER_TEMP/c2s-personal-inputs" >> "$GITHUB_ENV"
+          echo "C2S_ROOT_KERNEL_DIR=$RUNNER_TEMP/c2s-personal-inputs/kernel" >> "$GITHUB_ENV"
+          echo "C2S_COMPANIONS_DIR=$RUNNER_TEMP/c2s-personal-inputs/companions" >> "$GITHUB_ENV"
 
-      - name: Reuse known extended kernel from successful build
+      - name: Restore pinned personal input cache
+        id: personal-inputs-cache
+        if: github.ref_name == 'c2s-personal' && env.C2S_KERNEL_PROFILE == 'extended'
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ${{ env.C2S_LOCAL_CACHE_DIR }}
+          key: c2s-personal-inputs-v1-${{ runner.os }}-${{ hashFiles('target/c2s/local-build/inputs.json', 'target/c2s/local-build/prepare-inputs.py', 'target/c2s/baseline/companions.json', 'target/c2s/baseline/ksu_manager.py') }}
+
+      - name: Reuse verified extended kernel and fixed upstream APKs
         id: prior-kernel
         if: github.ref_name == 'c2s-personal' && env.C2S_KERNEL_PROFILE == 'extended'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          expected_tree=7228280d008173b4447aa03ede6ace283cdb99bc
-          actual_tree="$(git rev-parse HEAD:target/c2s/root)"
-          if [[ "$actual_tree" != "$expected_tree" ]]; then
-            echo 'Kernel inputs changed since the verified build; refusing to reuse or rebuild automatically.' >&2
-            exit 1
-          fi
-          tmp="$(mktemp -d)"
-          trap 'rm -rf -- "$tmp"' EXIT
-          curl --fail --silent --show-error --location --retry 3 \
-            -H "Authorization: Bearer $GH_TOKEN" \
-            -H "Accept: application/vnd.github+json" \
-            "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/artifacts/17909323520/zip" \
-            -o "$tmp/kernel.zip"
-          echo "df5f654c2185b9dbd11e4013f18e8bcfe468c05a22a77264e4643749e4bd1fdc  $tmp/kernel.zip" | sha256sum -c -
-          mkdir -p "$C2S_ROOT_KERNEL_DIR"
-          unzip -q "$tmp/kernel.zip" -d "$C2S_ROOT_KERNEL_DIR"
-          test -s "$C2S_ROOT_KERNEL_DIR/boot.img"
-          test -s "$C2S_ROOT_KERNEL_DIR/dtbo.img"
-          grep -Fx 'Profile extended' "$C2S_ROOT_KERNEL_DIR/kernel-sources.txt"
-          grep -Fx 'CONFIG_KSU_SUSFS=y' "$C2S_ROOT_KERNEL_DIR/kernel.config"
-          printf 'Reused verified kernel from run 51939214505, artifact 17909323520, SHA-256 df5f654c2185b9dbd11e4013f18e8bcfe468c05a22a77264e4643749e4bd1fdc\n' \
-            >> "$C2S_ROOT_KERNEL_DIR/kernel-sources.txt"
+          expected_tree="$(jq -r .kernel.root_tree target/c2s/local-build/inputs.json)"
+          test "$(git rev-parse HEAD:target/c2s/root)" = "$expected_tree"
+          python3 target/c2s/local-build/prepare-inputs.py --cache "$C2S_LOCAL_CACHE_DIR"
           echo 'reused=true' >> "$GITHUB_OUTPUT"
+
+      - name: Save pinned personal inputs for subsequent builds
+        if: steps.prior-kernel.outputs.reused == 'true' && steps.personal-inputs-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ${{ env.C2S_LOCAL_CACHE_DIR }}
+          key: ${{ steps.personal-inputs-cache.outputs.cache-primary-key }}
+
+      - name: Verify the latest stable manager and pinned companions
+        if: steps.prior-kernel.outputs.reused != 'true'
+        run: |
+          python3 target/c2s/baseline/fetch-companions.py "$C2S_COMPANIONS_DIR"
+          python3 target/c2s/baseline/verify-recovery.py \
+            "$C2S_COMPANIONS_DIR/02-Recovery/ArtisanROM_SM-N985F_SM-N986B_20260202.tar" \
+            "$C2S_COMPANIONS_DIR/recovery-inspection.json"
 
       - name: Restore the source-built c2s kernel
         if: steps.prior-kernel.outputs.reused != 'true'
@@ -148,16 +152,56 @@ jobs:
           sudo mkswap /mnt/c2s-build.swap
           sudo swapon /mnt/c2s-build.swap
 
-      - name: Build ArtisanROM tools
+      - name: Identify host tools cache
+        id: tools-cache-key
+        if: steps.prior-kernel.outputs.reused == 'true'
+        run: |
+          echo "key=c2s-tools-v1-$(git rev-parse HEAD:external)-$(git rev-parse HEAD:scripts/build_dependencies.sh)-$(uname -m)-ubuntu24.04" >> "$GITHUB_OUTPUT"
+
+      - name: Restore compiled ArtisanROM tools
+        id: tools-cache
+        if: steps.prior-kernel.outputs.reused == 'true'
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: out/tools
+          key: ${{ steps.tools-cache-key.outputs.key }}
+
+      - name: Build ArtisanROM tools (only missing tools)
         run: |
           source ./buildenv.sh c2s
           ./scripts/build_dependencies.sh
 
+      - name: Save compiled ArtisanROM tools
+        if: steps.prior-kernel.outputs.reused == 'true' && steps.tools-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: out/tools
+          key: ${{ steps.tools-cache-key.outputs.key }}
+
       - name: Download and extract donor and target firmware
         run: |
           source ./buildenv.sh c2s
-          ./scripts/download_fw.sh
-          ./scripts/extract_fw.sh
+          if [[ -n "${C2S_LOCAL_CACHE_DIR:-}" ]]; then
+            lock=target/c2s/local-build/inputs.json
+            source_version="$(jq -r .firmware.source.version "$lock")"
+            target_version="$(jq -r .firmware.target.version "$lock")"
+            ./scripts/download_fw.sh --ignore-source --ignore-target --version "$source_version" "$SOURCE_FIRMWARE"
+            ./scripts/download_fw.sh --ignore-source --ignore-target --version "$target_version" "$TARGET_FIRMWARE"
+            ./scripts/extract_fw.sh
+            test "$(cat "$FW_DIR/SM-S926B_EUX/.extracted")" = "$source_version"
+            test "$(cat "$FW_DIR/SM-N986B_AUT/.extracted")" = "$target_version"
+          else
+            ./scripts/download_fw.sh
+            ./scripts/extract_fw.sh
+          fi
+
+      - name: Restore sound source cache
+        id: sounds-cache
+        if: steps.prior-kernel.outputs.reused == 'true'
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: out/c2s-sound-cache
+          key: c2s-sounds-v1-${{ hashFiles('target/c2s/sounds/sources.json') }}
 
       - name: Build ROM and verify boot partition image
         run: |
@@ -184,7 +228,12 @@ jobs:
           cp -a "$C2S_COMPANIONS_DIR"/. dist/
           mkdir -p dist/05-Audio
           pack=ViPER4Android-Presets-v4.0.0-Recommended.zip
-          curl -fsSL --retry 3 "https://github.com/syntaxticsugr/ViPER4Android-Presets/releases/download/v4.0.0/$pack" -o "dist/05-Audio/$pack"
+          if [[ -n "${C2S_LOCAL_CACHE_DIR:-}" ]]; then
+            cp "$C2S_LOCAL_CACHE_DIR/audio/$pack" "dist/05-Audio/$pack"
+            cp target/c2s/local-build/inputs.json dist/local-inputs.json
+          else
+            curl -fsSL --retry 3 "https://github.com/syntaxticsugr/ViPER4Android-Presets/releases/download/v4.0.0/$pack" -o "dist/05-Audio/$pack"
+          fi
           echo "6d5f819c531561a6490032289987948ad858a57c698fe360f1d8305d262aa36f  dist/05-Audio/$pack" | sha256sum -c -
           cp target/c2s/baseline/VIPER.txt dist/05-Audio/
           cp target/c2s/baseline/START-HERE.txt dist/00-START-HERE.txt
@@ -201,6 +250,13 @@ jobs:
             cd dist
             find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
           )
+
+      - name: Save sound source cache
+        if: steps.prior-kernel.outputs.reused == 'true' && steps.sounds-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: out/c2s-sound-cache
+          key: ${{ steps.sounds-cache.outputs.cache-primary-key }}
 
       - name: Upload the complete N986B package
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
