@@ -1,0 +1,30 @@
+{
+  "remove": {
+    "com.google.android.projection.gearhead": "Android Auto",
+    "com.sec.android.app.safetyassurance": "Samsung Emergency Sharing; personal opt-out",
+    "com.samsung.android.emergency": "Samsung Emergency SOS; personal opt-out",
+    "com.samsung.android.aremoji": "AR Emoji",
+    "com.samsung.android.game.gametools": "Game Tools / Game Booster UI",
+    "com.google.ar.core": "Google Play Services for AR",
+    "com.samsung.android.mdx": "Samsung cross-device features",
+    "com.microsoft.appmanager": "Link to Windows",
+    "com.swiftkey.swiftkeyconfigurator": "SwiftKey configuration",
+    "com.touchtype.swiftkey": "SwiftKey keyboard (requires alternate system IME)",
+    "com.samsung.android.app.parentalcare": "Samsung parental care",
+    "com.samsung.android.smartsuggestions": "Smart Suggestions",
+    "com.google.android.gms.supervision": "Google parental supervision companion",
+    "com.samsung.android.app.watchmanagerstub": "Galaxy Wearable installer stub",
+    "com.google.android.cellbroadcastreceiver": "Wireless emergency alert receiver; personal opt-out, standalone APK only"
+  },
+  "retain": {
+    "com.google.android.adservices.api": "AdServices Mainline component; do not strip shared system module",
+    "com.google.android.healthconnect.controller": "Health Connect system controller; retain module and settings integrity",
+    "com.samsung.android.game.gos": "Game optimization policy; retain until thermal and device behavior are validated"
+  },
+  "alternate_ime": [
+    "com.samsung.android.honeyboard",
+    "com.sec.android.inputmethod",
+    "com.android.inputmethod.latin",
+    "com.google.android.inputmethod.latin"
+  ]
+}
