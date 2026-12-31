@@ -6,6 +6,7 @@ on:
       - c2s-baseline
       - c2s-artisan-sulog
       - c2s-extended
+      - c2s-personal
   workflow_dispatch:
     inputs:
       services:
@@ -20,20 +21,24 @@ on:
         default: baseline
 
 env:
+  C2S_PERSONAL_DEBLOAT: ${{ github.ref_name == 'c2s-personal' && '1' || '0' }}
   C2S_TITANIUM: ${{ github.ref_name == 'c2s-personal' && '1' || '0' }}
   C2S_TERMUX_GHOSTTY: ${{ github.ref_name == 'c2s-personal' && '1' || '0' }}
   C2S_SERVICES: ${{ inputs.services || 'stock' }}
-  C2S_KERNEL_PROFILE: ${{ inputs.profile || (github.ref_name == 'c2s-extended' && 'extended') || 'baseline' }}
+  C2S_KERNEL_PROFILE: ${{ inputs.profile || ((github.ref_name == 'c2s-extended' || github.ref_name == 'c2s-personal') && 'extended') || 'baseline' }}
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
-  group: c2s-baseline-${{ github.ref }}-${{ inputs.profile || (github.ref_name == 'c2s-extended' && 'extended') || 'baseline' }}
+  group: c2s-baseline-${{ github.ref }}-${{ inputs.profile || ((github.ref_name == 'c2s-extended' || github.ref_name == 'c2s-personal') && 'extended') || 'baseline' }}
   cancel-in-progress: true
 
 jobs:
   build:
+    # Only deliberate personal prerelease pushes start a job; manual dispatch remains available.
+    if: github.ref_name != 'c2s-personal' || github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[build personal]')
     runs-on: ubuntu-24.04
     timeout-minutes: 350
     steps:
@@ -70,7 +75,39 @@ jobs:
             "$C2S_COMPANIONS_DIR/02-Recovery/ArtisanROM_SM-N985F_SM-N986B_20260202.tar" \
             "$C2S_COMPANIONS_DIR/recovery-inspection.json"
 
+      - name: Reuse known extended kernel from successful build
+        id: prior-kernel
+        if: github.ref_name == 'c2s-personal' && env.C2S_KERNEL_PROFILE == 'extended'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          expected_tree=7228280d008173b4447aa03ede6ace283cdb99bc
+          actual_tree="$(git rev-parse HEAD:target/c2s/root)"
+          if [[ "$actual_tree" != "$expected_tree" ]]; then
+            echo 'Kernel inputs changed since the verified build; refusing to reuse or rebuild automatically.' >&2
+            exit 1
+          fi
+          tmp="$(mktemp -d)"
+          trap 'rm -rf -- "$tmp"' EXIT
+          curl --fail --silent --show-error --location --retry 3 \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/artifacts/17909323520/zip" \
+            -o "$tmp/kernel.zip"
+          echo "df5f654c2185b9dbd11e4013f18e8bcfe468c05a22a77264e4643749e4bd1fdc  $tmp/kernel.zip" | sha256sum -c -
+          mkdir -p "$C2S_ROOT_KERNEL_DIR"
+          unzip -q "$tmp/kernel.zip" -d "$C2S_ROOT_KERNEL_DIR"
+          test -s "$C2S_ROOT_KERNEL_DIR/boot.img"
+          test -s "$C2S_ROOT_KERNEL_DIR/dtbo.img"
+          grep -Fx 'Profile extended' "$C2S_ROOT_KERNEL_DIR/kernel-sources.txt"
+          grep -Fx 'CONFIG_KSU_SUSFS=y' "$C2S_ROOT_KERNEL_DIR/kernel.config"
+          printf 'Reused verified kernel from run 51939214505, artifact 17909323520, SHA-256 df5f654c2185b9dbd11e4013f18e8bcfe468c05a22a77264e4643749e4bd1fdc\n' \
+            >> "$C2S_ROOT_KERNEL_DIR/kernel-sources.txt"
+          echo 'reused=true' >> "$GITHUB_OUTPUT"
+
       - name: Restore the source-built c2s kernel
+        if: steps.prior-kernel.outputs.reused != 'true'
         id: kernel-cache
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
@@ -78,11 +115,11 @@ jobs:
           key: c2s-kernel-v2-${{ env.C2S_KERNEL_PROFILE }}-${{ hashFiles('target/c2s/root/**') }}
 
       - name: Build and inspect the c2s kernel
-        if: steps.kernel-cache.outputs.cache-hit != 'true'
+        if: steps.prior-kernel.outputs.reused != 'true' && steps.kernel-cache.outputs.cache-hit != 'true'
         run: bash target/c2s/root/build-kernel.sh "$C2S_ROOT_KERNEL_DIR"
 
       - name: Save the source-built c2s kernel
-        if: steps.kernel-cache.outputs.cache-hit != 'true'
+        if: steps.prior-kernel.outputs.reused != 'true' && steps.kernel-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: ${{ env.C2S_ROOT_KERNEL_DIR }}
@@ -151,6 +188,12 @@ jobs:
           echo "6d5f819c531561a6490032289987948ad858a57c698fe360f1d8305d262aa36f  dist/05-Audio/$pack" | sha256sum -c -
           cp target/c2s/baseline/VIPER.txt dist/05-Audio/
           cp target/c2s/baseline/START-HERE.txt dist/00-START-HERE.txt
+          if [[ "$C2S_TITANIUM" == 1 && "$C2S_TERMUX_GHOSTTY" == 1 ]]; then
+            mkdir -p dist/06-Personal-Apps
+            cp target/c2s/titanium/README.md dist/06-Personal-Apps/Titanium.md
+            cp target/c2s/termux-ghostty/README.md dist/06-Personal-Apps/Termux-Ghostty.md
+            cp target/c2s/personal-debloat/README.md dist/06-Personal-Apps/Personal-debloat.md
+          fi
           cp "$C2S_ROOT_KERNEL_DIR"/{kernel.config,kernel-sources.txt} dist/
           printf 'ROM source %s\nActions run %s/%s/actions/runs/%s\n' \
             "$GITHUB_SHA" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" >> dist/kernel-sources.txt
