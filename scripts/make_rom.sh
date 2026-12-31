@@ -310,6 +310,10 @@ if $BUILD_ROM; then
         bash "$SRC_DIR/target/c2s/personal-debloat/apply.sh" || exit 1
     fi
 
+    if [[ "$TARGET_CODENAME" == c2s && "${C2S_TERMUX_GHOSTTY:-0}" == 1 ]]; then
+        bash "$SRC_DIR/target/c2s/termux-ghostty/apply.sh" || exit 1
+    fi
+
     echo -n "$(GET_WORK_DIR_HASH)" > "$WORK_DIR/.completed"
 fi
 

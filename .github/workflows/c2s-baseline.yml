@@ -20,6 +20,7 @@ on:
         default: baseline
 
 env:
+  C2S_TERMUX_GHOSTTY: ${{ github.ref_name == 'c2s-personal' && '1' || '0' }}
   C2S_SERVICES: ${{ inputs.services || 'stock' }}
   C2S_KERNEL_PROFILE: ${{ inputs.profile || (github.ref_name == 'c2s-extended' && 'extended') || 'baseline' }}
 
