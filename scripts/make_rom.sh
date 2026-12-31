@@ -302,6 +302,10 @@ if $BUILD_ROM; then
         bash "$SRC_DIR/target/c2s/microg/apply.sh" || exit 1
     fi
 
+    if [[ "$TARGET_CODENAME" == c2s && "${C2S_SOUND_LIBRARY:-1}" == 1 ]]; then
+        bash "$SRC_DIR/target/c2s/sounds/apply.sh" || exit 1
+    fi
+
     echo -n "$(GET_WORK_DIR_HASH)" > "$WORK_DIR/.completed"
 fi
 
@@ -312,3 +316,4 @@ if $BUILD_ZIP; then
 fi
 
 exit 0
+
