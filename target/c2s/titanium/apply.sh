@@ -11,7 +11,11 @@ url="https://github.com/jqssun/android-titanium-browser/releases/download/v$vers
 digest=aeb5a4f3a9bca065c8361025d50a431add161dba0884ddd4178a17e062213587
 certificate=095540494d53f48ca051bc86c392c46edb29725da5592bd8af3c3d027b3166bb
 apk="$stage/$asset"
-curl --proto '=https' --proto-redir '=https' --retry 3 --max-time 900 -fsSL "$url" -o "$apk"
+if [[ -n "${C2S_LOCAL_CACHE_DIR:-}" ]]; then
+    install -m644 "$C2S_LOCAL_CACHE_DIR/apps/$asset" "$apk"
+else
+    curl --proto '=https' --proto-redir '=https' --retry 3 --max-time 900 -fsSL "$url" -o "$apk"
+fi
 echo "$digest  $apk" | sha256sum -c -
 apksigner verify --print-certs "$apk" > "$stage/certs"
 mapfile -t certs < <(sed -n 's/^Signer #[0-9]* certificate SHA-256 digest: //p' "$stage/certs")
