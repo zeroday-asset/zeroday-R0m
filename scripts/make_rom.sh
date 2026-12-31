@@ -288,6 +288,10 @@ if $BUILD_ROM; then
         LOG_STEP_OUT
     fi
 
+    if [[ "$TARGET_CODENAME" == c2s && "${C2S_TITANIUM:-0}" == 1 ]]; then
+        bash "$SRC_DIR/target/c2s/titanium/prepare-default.sh" || exit 1
+    fi
+
     if $USE_APK_CACHE && RESTORE_APK_CACHE; then
         LOG "Skipping APK/JAR compilation"
     else
@@ -312,6 +316,10 @@ if $BUILD_ROM; then
 
     if [[ "$TARGET_CODENAME" == c2s && "${C2S_TERMUX_GHOSTTY:-0}" == 1 ]]; then
         bash "$SRC_DIR/target/c2s/termux-ghostty/apply.sh" || exit 1
+    fi
+
+    if [[ "$TARGET_CODENAME" == c2s && "${C2S_TITANIUM:-0}" == 1 ]]; then
+        bash "$SRC_DIR/target/c2s/titanium/apply.sh" || exit 1
     fi
 
     echo -n "$(GET_WORK_DIR_HASH)" > "$WORK_DIR/.completed"
