@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Stage selectable tones, not the UI sounds used by Android's keyguard etc.
 set -eo pipefail
+# [build personal] keep personal prerelease workflow execution explicit
 [[ "${TARGET_CODENAME:?}" == c2s && -d "${WORK_DIR:?}/system/system" ]]
 source "$SRC_DIR/scripts/utils/common_utils.sh"
 tmp=$(mktemp -d)
