@@ -206,7 +206,7 @@ jobs:
       - name: Build ROM and verify boot partition image
         run: |
           source ./buildenv.sh c2s
-          ./scripts/make_rom.sh
+          bash ./scripts/make_rom.sh
           shopt -s nullglob
           roms=(out/*_c2s-sign.zip)
           test "${#roms[@]}" -eq 1
