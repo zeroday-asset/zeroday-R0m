@@ -10,6 +10,7 @@ python3 "$SRC_DIR/target/c2s/sounds/build.py" --output "$tmp/pack" --cache "${OU
 for category in notifications ringtones alarms; do
     dir="$WORK_DIR/system/system/media/audio/$category"
     mkdir -p "$dir"
+    SET_METADATA system "${dir#"$WORK_DIR/system/"}" 0 0 755 u:object_r:system_file:s0
     for file in "$tmp/pack/$category/"*.ogg; do
         [[ -f "$file" ]]
         dest="$dir/${file##*/}"
