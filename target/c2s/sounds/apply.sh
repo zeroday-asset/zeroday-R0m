@@ -8,7 +8,7 @@ trap 'rm -rf -- "$tmp"' EXIT
 python3 "$SRC_DIR/target/c2s/sounds/build.py" --output "$tmp/pack" --cache "${OUT_DIR:?}/c2s-sound-cache"
 for category in notifications ringtones alarms; do
     dir="$WORK_DIR/system/system/media/audio/$category"
-    [[ -d "$dir" ]] || { echo "Missing existing Android sound directory: $dir" >&2; exit 1; }
+    mkdir -p "$dir"
     for file in "$tmp/pack/$category/"*.ogg; do
         [[ -f "$file" ]]
         dest="$dir/${file##*/}"
